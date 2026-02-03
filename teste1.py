@@ -17,10 +17,35 @@ st.markdown("---")
 
 # Função para carregar o arquivo
 def load_excel(file):
-    """Carrega arquivo Excel e retorna DataFrame"""
+    """Carrega arquivo Excel ou CSV e retorna DataFrame"""
     try:
-        df = pd.read_excel(file)
-        return df
+        # Verificar extensão do arquivo
+        file_extension = file.name.split('.')[-1].lower()
+        
+        if file_extension == 'csv':
+            # Tentar diferentes encodings comuns
+            encodings = ['utf-8', 'latin1', 'iso-8859-1', 'cp1252']
+            df = None
+            
+            for encoding in encodings:
+                try:
+                    file.seek(0)  # Resetar ponteiro do arquivo
+                    df = pd.read_csv(file, encoding=encoding)
+                    st.info(f"✅ CSV carregado com encoding: {encoding}")
+                    break
+                except UnicodeDecodeError:
+                    continue
+            
+            if df is None:
+                st.error("Erro: Não foi possível detectar o encoding do CSV. Tente salvar o arquivo com encoding UTF-8.")
+                return None
+            
+            return df
+        else:
+            # Carregar Excel
+            df = pd.read_excel(file)
+            return df
+            
     except Exception as e:
         st.error(f"Erro ao carregar arquivo: {e}")
         return None
@@ -34,8 +59,13 @@ def to_excel(df):
     processed_data = output.getvalue()
     return processed_data
 
+# Função para converter DataFrame para CSV
+def to_csv(df):
+    """Converte DataFrame para arquivo CSV em bytes"""
+    return df.to_csv(index=False).encode('utf-8')
+
 # Upload do arquivo
-uploaded_file = st.file_uploader("📁 Faça upload do seu arquivo Excel", type=['xlsx', 'xls'])
+uploaded_file = st.file_uploader("📁 Faça upload do seu arquivo Excel ou CSV", type=['xlsx', 'xls', 'csv'])
 
 if uploaded_file is not None:
     # Carregar dados
@@ -146,13 +176,26 @@ if uploaded_file is not None:
             
             # Download dos dados limpos
             st.markdown("### 💾 Baixar Dados Limpos")
-            excel_data = to_excel(df)
-            st.download_button(
-                label="📥 Download Excel Limpo",
-                data=excel_data,
-                file_name="dados_limpos.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            )
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                excel_data = to_excel(df)
+                st.download_button(
+                    label="📥 Download Excel Limpo",
+                    data=excel_data,
+                    file_name="dados_limpos.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                )
+            
+            with col2:
+                csv_data = to_csv(df)
+                st.download_button(
+                    label="📥 Download CSV Limpo",
+                    data=csv_data,
+                    file_name="dados_limpos.csv",
+                    mime="text/csv"
+                )
             
             # Resetar dados
             if st.button("🔄 Resetar para Dados Originais"):
@@ -175,14 +218,25 @@ if uploaded_file is not None:
                     st.dataframe(linhas_nulas, use_container_width=True, height=300)
                     
                     # Download linhas nulas
-                    excel_nulas = to_excel(linhas_nulas)
-                    st.download_button(
-                        label="📥 Download Linhas com Nulos",
-                        data=excel_nulas,
-                        file_name="linhas_nulas.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        key="download_nulas"
-                    )
+                    col_a, col_b = st.columns(2)
+                    with col_a:
+                        excel_nulas = to_excel(linhas_nulas)
+                        st.download_button(
+                            label="📥 Excel - Linhas com Nulos",
+                            data=excel_nulas,
+                            file_name="linhas_nulas.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            key="download_nulas_xlsx"
+                        )
+                    with col_b:
+                        csv_nulas = to_csv(linhas_nulas)
+                        st.download_button(
+                            label="📥 CSV - Linhas com Nulos",
+                            data=csv_nulas,
+                            file_name="linhas_nulas.csv",
+                            mime="text/csv",
+                            key="download_nulas_csv"
+                        )
                 else:
                     st.success("✅ Nenhuma linha com valores nulos!")
             
@@ -195,14 +249,25 @@ if uploaded_file is not None:
                     st.dataframe(linhas_duplicadas, use_container_width=True, height=300)
                     
                     # Download linhas duplicadas
-                    excel_dup = to_excel(linhas_duplicadas)
-                    st.download_button(
-                        label="📥 Download Linhas Duplicadas",
-                        data=excel_dup,
-                        file_name="linhas_duplicadas.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        key="download_dup"
-                    )
+                    col_a, col_b = st.columns(2)
+                    with col_a:
+                        excel_dup = to_excel(linhas_duplicadas)
+                        st.download_button(
+                            label="📥 Excel - Linhas Duplicadas",
+                            data=excel_dup,
+                            file_name="linhas_duplicadas.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            key="download_dup_xlsx"
+                        )
+                    with col_b:
+                        csv_dup = to_csv(linhas_duplicadas)
+                        st.download_button(
+                            label="📥 CSV - Linhas Duplicadas",
+                            data=csv_dup,
+                            file_name="linhas_duplicadas.csv",
+                            mime="text/csv",
+                            key="download_dup_csv"
+                        )
                 else:
                     st.success("✅ Nenhuma linha duplicada!")
             
@@ -443,24 +508,33 @@ if uploaded_file is not None:
                     st.dataframe(df_filtrado, use_container_width=True, height=400)
                     
                     # Opções de ação
-                    col1, col2, col3 = st.columns(3)
+                    col1, col2, col3, col4 = st.columns(4)
                     
                     with col1:
                         excel_filtrado = to_excel(df_filtrado)
                         st.download_button(
-                            label="📥 Download Dados Filtrados",
+                            label="📥 Excel Filtrado",
                             data=excel_filtrado,
                             file_name="dados_filtrados.xlsx",
                             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                         )
                     
                     with col2:
+                        csv_filtrado = to_csv(df_filtrado)
+                        st.download_button(
+                            label="📥 CSV Filtrado",
+                            data=csv_filtrado,
+                            file_name="dados_filtrados.csv",
+                            mime="text/csv"
+                        )
+                    
+                    with col3:
                         if st.button("✅ Manter Apenas Estes Dados"):
                             st.session_state.df_working = df_filtrado
                             st.success("Dados atualizados!")
                             st.rerun()
                     
-                    with col3:
+                    with col4:
                         if st.button("🗑️ Remover Estes Dados"):
                             df_restante = df[~df.index.isin(df_filtrado.index)]
                             st.session_state.df_working = df_restante
@@ -519,39 +593,55 @@ if uploaded_file is not None:
                     st.success(f"✅ {len(df_multi)} linhas encontradas!")
                     st.dataframe(df_multi, use_container_width=True)
                     
-                    excel_multi = to_excel(df_multi)
-                    st.download_button(
-                        label="📥 Download Resultado",
-                        data=excel_multi,
-                        file_name="filtros_multiplos.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        key="download_multi"
-                    )
+                    col_m1, col_m2 = st.columns(2)
+                    
+                    with col_m1:
+                        excel_multi = to_excel(df_multi)
+                        st.download_button(
+                            label="📥 Excel - Resultado",
+                            data=excel_multi,
+                            file_name="filtros_multiplos.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            key="download_multi_xlsx"
+                        )
+                    
+                    with col_m2:
+                        csv_multi = to_csv(df_multi)
+                        st.download_button(
+                            label="📥 CSV - Resultado",
+                            data=csv_multi,
+                            file_name="filtros_multiplos.csv",
+                            mime="text/csv",
+                            key="download_multi_csv"
+                        )
                 
                 except Exception as e:
                     st.error(f"❌ Erro: {e}")
 
 else:
-    st.info("👆 Por favor, faça upload de um arquivo Excel para começar")
+    st.info("👆 Por favor, faça upload de um arquivo Excel (.xlsx, .xls) ou CSV (.csv) para começar")
     
     # Instruções
     st.markdown("""
     ### 📖 Como usar a plataforma:
     
-    1. **Upload**: Carregue seu arquivo Excel (.xlsx ou .xls)
+    1. **Upload**: Carregue seu arquivo Excel (.xlsx, .xls) ou CSV (.csv)
     2. **Visualizar**: Veja seus dados e informações das colunas
     3. **Limpar**: Remova duplicadas, nulos ou linhas específicas
     4. **Analisar**: Identifique problemas de qualidade nos dados
     5. **Gráficos**: Crie visualizações interativas
     6. **Filtrar**: Aplique filtros personalizados por nome ou número da coluna
+    7. **Download**: Baixe os resultados em Excel ou CSV
     
     ### ✨ Funcionalidades:
+    - ✅ Suporte para Excel e CSV
     - ✅ Limpeza de duplicadas
     - ✅ Remoção de valores nulos
     - ✅ Visualização de dados problemáticos
     - ✅ Múltiplos tipos de gráficos
     - ✅ Filtros flexíveis e personalizados
-    - ✅ Download de resultados processados
+    - ✅ Download em Excel ou CSV
+    - ✅ Detecção automática de encoding (CSV)
     """)
 
 # Rodapé
